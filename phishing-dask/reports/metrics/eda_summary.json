@@ -1,0 +1,73 @@
+{
+  "shape": [
+    100077,
+    20
+  ],
+  "npartitions": 8,
+  "memory_mb": 16.01,
+  "dtypes": {
+    "url_length": "int64",
+    "n_dots": "int64",
+    "n_hypens": "int64",
+    "n_underline": "int64",
+    "n_slash": "int64",
+    "n_questionmark": "int64",
+    "n_equal": "int64",
+    "n_at": "int64",
+    "n_and": "int64",
+    "n_exclamation": "int64",
+    "n_space": "int64",
+    "n_tilde": "int64",
+    "n_comma": "int64",
+    "n_plus": "int64",
+    "n_asterisk": "int64",
+    "n_hastag": "int64",
+    "n_dollar": "int64",
+    "n_percent": "int64",
+    "n_redirection": "int64",
+    "phishing": "int64"
+  },
+  "missing_total": 0,
+  "negative_values": {
+    "n_redirection": 6949
+  },
+  "redirection_minus1_by_class": {
+    "Legitimate": 5395,
+    "Phishing": 1554
+  },
+  "label_counts": {
+    "Legitimate": 63715,
+    "Phishing": 36362
+  },
+  "phishing_ratio": 0.3633,
+  "duplicates": {
+    "unique_feature_vectors": 19978,
+    "duplicate_rows": 80099,
+    "duplicate_share": 0.8004,
+    "vectors_with_conflicting_labels": 1913,
+    "conflict_share_of_vectors": 0.0958,
+    "rows_in_conflicting_vectors": 61586,
+    "rows_in_conflicting_share": 0.6154
+  },
+  "bayes_ceiling_accuracy": 0.9227,
+  "top_corr_with_target": {
+    "n_slash": 0.6115,
+    "url_length": 0.4301,
+    "n_equal": 0.2605,
+    "n_and": 0.1892,
+    "n_dots": 0.1819,
+    "n_underline": 0.1683,
+    "n_questionmark": 0.167,
+    "n_hypens": 0.1504
+  },
+  "nonzero_share_by_class": {
+    "n_equal": {
+      "Legitimate": 0.0144,
+      "Phishing": 0.2188
+    },
+    "n_and": {
+      "Legitimate": 0.0056,
+      "Phishing": 0.1156
+    }
+  }
+}

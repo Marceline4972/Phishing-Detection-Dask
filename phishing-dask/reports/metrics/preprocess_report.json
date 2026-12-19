@@ -1,0 +1,25 @@
+{
+  "n_train": 80068,
+  "n_test": 20009,
+  "phishing_ratio_train": 0.3634,
+  "phishing_ratio_test": 0.3632,
+  "groups_overlap_train_test": 0,
+  "n_features": {
+    "raw": 19,
+    "engineered": 50,
+    "selected": 15
+  },
+  "scaled_columns": 31,
+  "top_mutual_info": {
+    "n_special_total_log": 0.264,
+    "n_special_total": 0.263,
+    "special_ratio": 0.2599,
+    "dots_ratio": 0.2526,
+    "url_length_log": 0.2468,
+    "n_slash": 0.2446,
+    "url_length": 0.2429,
+    "avg_segment_len": 0.2414,
+    "slash_ratio": 0.2393,
+    "special_level_none": 0.2235
+  }
+}

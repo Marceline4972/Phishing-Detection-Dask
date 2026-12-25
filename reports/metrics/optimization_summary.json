@@ -1,0 +1,20 @@
+{
+  "base_rows": 100077,
+  "cpu_count": 16,
+  "memory_reduction_raw_pct": 75.6,
+  "memory_reduction_engineered_pct": 29.1,
+  "disk_reduction_csv_to_compact_parquet_pct": 89.4,
+  "best_partitions_at_sweep_scale": 64,
+  "best_topology": {
+    "topology": "8x1",
+    "n_workers": 8,
+    "threads_per_worker": 1,
+    "rows_per_sec": 583593.4
+  },
+  "inference_speedup_numpy_vs_naive": 1.0,
+  "inference_speedup_numpy_vs_pandas_inplace": 3.06,
+  "best_stream_batch_size": 8192,
+  "max_stream_throughput_eps": 9084.93,
+  "dask_50x_rows_per_sec": 235841.0,
+  "max_scale_speedup_dask_vs_pandas": 4.718
+}

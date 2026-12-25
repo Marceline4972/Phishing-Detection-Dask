@@ -46,19 +46,34 @@ def _configure_dask_logging():
 
 
 @contextmanager
-def dask_client(cfg):
-    """Start a LocalCluster + Client (default dashboard: http://localhost:8787)."""
+def dask_client(
+    cfg,
+    *,
+    n_workers: int | None = None,
+    threads_per_worker: int | None = None,
+    memory_limit: str | None = None,
+    dashboard_address: str | None = "__default__",
+):
+    """Start a LocalCluster + Client with explicit memory-spill and quiet logging."""
     _configure_dask_logging()
     c = cfg["cluster"]
+    dask.config.set({
+        "distributed.worker.memory.target": float(c.get("memory_target", 0.60)),
+        "distributed.worker.memory.spill": float(c.get("memory_spill", 0.70)),
+        "distributed.worker.memory.pause": float(c.get("memory_pause", 0.80)),
+        "distributed.worker.memory.terminate": float(c.get("memory_terminate", 0.95)),
+    })
+    dash = c.get("dashboard_address", ":8787") if dashboard_address == "__default__" else dashboard_address
     cluster = LocalCluster(
-        n_workers=c["n_workers"],
-        threads_per_worker=c["threads_per_worker"],
-        memory_limit=c["memory_limit"],
-        dashboard_address=c.get("dashboard_address", ":8787"),
+        n_workers=int(c["n_workers"] if n_workers is None else n_workers),
+        threads_per_worker=int(c["threads_per_worker"] if threads_per_worker is None else threads_per_worker),
+        memory_limit=c["memory_limit"] if memory_limit is None else memory_limit,
+        dashboard_address=dash,
         silence_logs=logging.ERROR,
     )
     client = Client(cluster)
-    print(f"[dask] dashboard: {client.dashboard_link}")
+    if dash is not None:
+        print(f"[dask] dashboard: {client.dashboard_link}")
     try:
         yield client
     finally:

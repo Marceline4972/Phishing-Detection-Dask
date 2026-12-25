@@ -16,3 +16,7 @@ nbformat>=5.9
 nbconvert>=7.16
 pytest>=8
 tabulate>=0.9
+kafka-python-ng>=2.2
+fastapi>=0.115
+uvicorn>=0.32
+httpx>=0.28

@@ -57,6 +57,120 @@ ALL_FEATURE_COLS = list(dict.fromkeys(RAW_COLS + ENGINEERED_COLS))
 FEATURE_SETS = {"raw": RAW_COLS, "engineered": ENGINEERED_COLS}
 
 
+RAW_COMPACT_DTYPES = {**{c: "int16" for c in RAW_COLS}, TARGET: "int8"}
+RAW_COL_INDEX = {c: i for i, c in enumerate(RAW_COLS)}
+ENGINEERED_COL_INDEX = {c: i for i, c in enumerate(ENGINEERED_COLS)}
+_SPECIAL_IDX = np.array([RAW_COL_INDEX[c] for c in SPECIAL_COLS], dtype=np.intp)
+_RARE_IDX = np.array([RAW_COL_INDEX[c] for c in RARE_COLS], dtype=np.intp)
+
+
+def downcast_raw_df(df: pd.DataFrame) -> pd.DataFrame:
+    """Losslessly downcast raw int64 feature columns to int16 (target to int8)."""
+    out = df.copy()
+    for col, dtype in RAW_COMPACT_DTYPES.items():
+        if col in out.columns:
+            out[col] = out[col].astype(dtype)
+    return out
+
+
+def engineer_features_numpy(raw_arr: np.ndarray, out_dtype=np.float32) -> np.ndarray:
+    """Vectorized pure-NumPy feature builder matching ENGINEERED_COLS column order.
+
+    Eliminates pandas copy/consolidation and pd.cut overhead for high-throughput
+    streaming and distributed batch inference.
+    """
+    arr = np.asarray(raw_arr, dtype=np.float64)
+    n = arr.shape[0]
+    out = np.empty((n, len(ENGINEERED_COLS)), dtype=out_dtype)
+    if n == 0:
+        return out
+
+    idx = ENGINEERED_COL_INDEX
+    ri = RAW_COL_INDEX
+
+    # 1. Clean raw columns (18 cols, excluding raw sentinel n_redirection)
+    for col in RAW_CLEAN_COLS:
+        out[:, idx[col]] = arr[:, ri[col]]
+
+    url_len = arr[:, ri["url_length"]]
+    length_safe = np.maximum(url_len, 1.0)
+    n_dots = arr[:, ri["n_dots"]]
+    n_hypens = arr[:, ri["n_hypens"]]
+    n_underline = arr[:, ri["n_underline"]]
+    n_slash = arr[:, ri["n_slash"]]
+    n_qmark = arr[:, ri["n_questionmark"]]
+    n_equal = arr[:, ri["n_equal"]]
+    n_at = arr[:, ri["n_at"]]
+    n_and = arr[:, ri["n_and"]]
+    n_percent = arr[:, ri["n_percent"]]
+    n_redir = arr[:, ri["n_redirection"]]
+
+    special_mat = arr[:, _SPECIAL_IDX]
+    n_special_total = special_mat.sum(axis=1)
+    n_special_rare = arr[:, _RARE_IDX].sum(axis=1)
+
+    # 2. Derived numeric features
+    out[:, idx["n_special_total"]] = n_special_total
+    out[:, idx["n_special_rare"]] = n_special_rare
+    out[:, idx["special_ratio"]] = n_special_total / length_safe
+    out[:, idx["dots_ratio"]] = n_dots / length_safe
+    out[:, idx["hyphen_ratio"]] = n_hypens / length_safe
+    out[:, idx["slash_ratio"]] = n_slash / length_safe
+    out[:, idx["percent_ratio"]] = n_percent / length_safe
+    out[:, idx["params_ratio"]] = (n_equal + n_and) / length_safe
+    out[:, idx["avg_segment_len"]] = url_len / (n_slash + 1.0)
+    out[:, idx["url_length_log"]] = np.log1p(url_len)
+    out[:, idx["n_special_total_log"]] = np.log1p(n_special_total)
+    out[:, idx["n_redirection_clean"]] = np.maximum(n_redir, 0.0)
+    out[:, idx["distinct_special_types"]] = (special_mat > 0.0).sum(axis=1)
+
+    totals = n_special_total[:, None]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        probs = np.where(totals > 0.0, special_mat / totals, 0.0)
+        log_p = np.where(probs > 0.0, np.log2(probs), 0.0)
+        entropy = -np.sum(probs * log_p, axis=1)
+    out[:, idx["special_char_entropy"]] = entropy
+    out[:, idx["dots_per_slash"]] = n_dots / (n_slash + 1.0)
+    out[:, idx["query_complexity"]] = n_qmark + n_equal + n_and
+    out[:, idx["n_dots_log"]] = np.log1p(n_dots)
+    out[:, idx["n_slash_log"]] = np.log1p(n_slash)
+    out[:, idx["n_hypens_log"]] = np.log1p(n_hypens)
+    out[:, idx["n_equal_log"]] = np.log1p(n_equal)
+    out[:, idx["n_percent_log"]] = np.log1p(n_percent)
+
+    # 3. Binary flags
+    out[:, idx["has_at"]] = (n_at > 0.0)
+    out[:, idx["has_query"]] = (n_qmark > 0.0)
+    out[:, idx["has_redirection"]] = (n_redir > 0.0)
+    out[:, idx["has_percent"]] = (n_percent > 0.0)
+    out[:, idx["has_hyphen"]] = (n_hypens > 0.0)
+    out[:, idx["has_underline"]] = (n_underline > 0.0)
+    out[:, idx["has_equal"]] = (n_equal > 0.0)
+    out[:, idx["has_and"]] = (n_and > 0.0)
+    out[:, idx["has_rare_char"]] = (n_special_rare > 0.0)
+    out[:, idx["has_many_dots"]] = (n_dots >= 4.0)
+    out[:, idx["redirection_unknown"]] = (n_redir < 0.0)
+    out[:, idx["is_root_like"]] = (n_slash == 0.0) & (n_qmark == 0.0) & (n_equal == 0.0)
+
+    # 4. One-hot buckets matching pd.cut(..., right=True)
+    out[:, idx["length_bucket_short"]] = (url_len > -1.0) & (url_len <= 20.0)
+    out[:, idx["length_bucket_medium"]] = (url_len > 20.0) & (url_len <= 40.0)
+    out[:, idx["length_bucket_long"]] = (url_len > 40.0) & (url_len <= 75.0)
+    out[:, idx["length_bucket_very_long"]] = (url_len > 75.0)
+
+    out[:, idx["special_level_none"]] = (n_special_total > -1.0) & (n_special_total <= 0.0)
+    out[:, idx["special_level_low"]] = (n_special_total > 0.0) & (n_special_total <= 2.0)
+    out[:, idx["special_level_mid"]] = (n_special_total > 2.0) & (n_special_total <= 5.0)
+    out[:, idx["special_level_high"]] = (n_special_total > 5.0)
+    return out
+
+
+def engineer_features_fast(df: pd.DataFrame, out_dtype=np.float32) -> np.ndarray:
+    """Extract engineered features directly from a raw pandas DataFrame into a NumPy array."""
+    raw_arr = df[RAW_COLS].to_numpy(dtype=np.float64, copy=False)
+    return engineer_features_numpy(raw_arr, out_dtype=out_dtype)
+
+
 def _bucket(s: pd.Series, bins, labels) -> pd.Series:
     out = pd.cut(s, bins=bins, labels=labels)
     return out.astype(pd.CategoricalDtype(labels))

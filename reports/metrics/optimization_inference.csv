@@ -1,0 +1,9 @@
+experiment,variant,batch_size,n_events,seconds,throughput_eps,speedup_vs_naive,p50_ms,p95_ms,p99_ms
+inference_path,naive_dmatrix,1000,50000,0.6687,74777.2,1.0,,,
+inference_path,broadcast_pandas_inplace,1000,50000,2.0442,24459.8,0.327,,,
+inference_path,broadcast_numpy_f32_inplace,1000,50000,0.6688,74761.3,1.0,,,
+batch_size_sweep,batch_64,64,10000,4.6132,2167.71,,193.37,331.99,443.49
+batch_size_sweep,batch_256,256,10000,1.8992,5265.25,,323.16,395.21,409.81
+batch_size_sweep,batch_1024,1024,10000,1.3984,7150.83,,626.33,705.95,712.92
+batch_size_sweep,batch_4096,4096,10000,1.1667,8571.44,,401.71,505.8,515.05
+batch_size_sweep,batch_8192,8192,10000,1.1007,9084.93,,412.97,523.81,533.67

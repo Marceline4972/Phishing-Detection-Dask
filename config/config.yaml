@@ -16,6 +16,9 @@ cluster:
   n_workers: 4
   threads_per_worker: 1
   memory_limit: 2GB
+  memory_target: 0.60
+  memory_spill: 0.70
+  memory_pause: 0.80
   dashboard_address: ":8787"
 
 features:
@@ -71,3 +74,51 @@ evaluation:
   selection_metric: pr_auc   # metric used to pick the best model (based on CV, never on test)
   decision_threshold: 0.5
   recall_target: 0.95        # operating point that favours catching phishing
+
+streaming:
+  model_path: models/best_model.joblib
+  operating_point: max_f1_oof  # default_0.5 | max_f1_oof | recall>=0.95_oof
+  batch_size: 256
+  max_wait_ms: 250
+  max_in_flight: 8
+  crawler_timeout_s: 3.0
+  crawler_fetch_redirects: false
+  kafka:
+    bootstrap_servers: "localhost:9092"
+    input_topic: "phishing.urls"
+    alert_topic: "phishing.alerts"
+    group_id: "phishing-dask-detector"
+  alerts:
+    log_path: reports/streaming/alerts.jsonl
+    summary_path: reports/streaming/stream_run_summary.json
+    cooldown_seconds: 60.0
+    severity_thresholds:
+      medium: 0.31
+      high: 0.52
+      critical: 0.85
+    webhook_url: null
+    console: true
+
+optimization:
+  scales: [1, 5, 15, 30]
+  dask_out_of_core_scale: 50
+  sweep_scale: 15
+  partition_sweep: [2, 4, 8, 16, 32, 64]
+  topology_sweep:
+    - [1, 4]
+    - [2, 2]
+    - [4, 1]
+    - [4, 2]
+    - [8, 1]
+  topology_memory_limit: 1GB
+  batch_size_sweep: [64, 256, 1024, 4096, 8192]
+  inference_rows: 50000
+  stream_bench_events: 10000
+
+deployment:
+  host: "127.0.0.1"
+  port: 8000
+  dask_scheduler: null          # e.g. "tcp://dask-scheduler:8786" in Docker Compose
+  default_operating_point: max_f1_oof
+  max_batch_size: 10000
+  dask_batch_threshold: 256

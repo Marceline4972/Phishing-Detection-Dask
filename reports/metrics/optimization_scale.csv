@@ -1,0 +1,6 @@
+scale_x,n_rows,n_partitions,pandas_seconds,dask_seconds,pandas_rows_per_sec,dask_rows_per_sec,speedup_dask_vs_pandas,pandas_rss_delta_mb,dask_client_rss_delta_mb,status
+1,100077,4,1.6568,0.4925,60402.2,203207.9,3.364,17.9,0.2,ok
+5,500385,5,3.5682,3.1024,140234.7,161291.8,1.15,43.9,0.1,ok
+15,1501155,15,7.2639,3.3709,206660.5,445321.4,2.155,71.0,0.3,ok
+30,3002310,30,46.5942,9.8754,64435.3,304020.5,4.718,0.0,0.6,ok
+50,5003850,32,,21.217,,235841.0,,,5.8,dask_only_ooc

@@ -3,3 +3,4 @@ __pycache__/
 dask-worker-space/
 .ipynb_checkpoints/
 data/processed/*.parquet
+reports/streaming/alerts.jsonl

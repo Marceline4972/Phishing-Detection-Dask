@@ -1,0 +1,8 @@
+category,variant,mb_100k,mb_5m_est
+in_memory_raw,pandas_int64,15.271,763.5
+in_memory_raw,compact_int16,3.722,186.1
+in_memory_engineered,pandas_f64,31.782,1589.1
+in_memory_engineered,numpy_f32,22.524,1126.2
+disk_storage,csv_raw,4.022,201.1
+disk_storage,parquet_int64_snappy,0.429,21.5
+disk_storage,parquet_int16_snappy,0.426,21.3

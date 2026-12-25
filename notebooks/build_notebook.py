@@ -52,7 +52,10 @@ code("""if RETRAIN:
     hold = train_all(cfg)
 else:
     hold = pd.read_csv(MET / "holdout_results.csv")
-hold[["feature_set","model","fit_seconds","test_precision","test_recall","test_f1","test_roc_auc","test_pr_auc"]].round(4)""")
+hold[["feature_set","model","fit_seconds","test_precision","test_recall","test_f1","test_roc_auc","test_pr_auc","test_brier_score","test_log_loss"]].round(4)""")
+code("""tuning_path = MET / "tuning_results.csv"
+if tuning_path.exists():
+    pd.read_csv(tuning_path).sort_values(["model", "val_pr_auc_mean"], ascending=[True, False]).groupby("model").head(2)""")
 code("""show("eval_01_model_comparison.png")""")
 
 md("## Task 4 - Evaluation: metrics, cross-validation, thresholds, feature importance")
@@ -63,6 +66,10 @@ code("""show("eval_05_cv_boxplot.png"); show("eval_06_overfitting.png")""")
 code("""show("eval_02_roc_pr.png"); show("eval_03_confusion_matrix.png")
 pd.read_csv(MET / "final_test_operating_points.csv").round(4)""")
 code("""show("eval_04_threshold_tradeoff.png"); show("eval_07_feature_importance.png")""")
+code("""cal_path = MET / "calibration_ablation.csv"
+if cal_path.exists():
+    display(pd.read_csv(cal_path).round(4))
+show("eval_08_calibration_and_errors.png")""")
 code("""cm.__exit__(None, None, None)""")
 
 nbf.write(nb, Path(__file__).with_name("phishing_dask.ipynb"))

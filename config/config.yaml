@@ -20,12 +20,51 @@ cluster:
 
 features:
   top_k: 15               # number of features kept in the "selected" feature set
+  corr_threshold: 0.85    # max pairwise Spearman correlation allowed in MI pruning
 
 models:
-  logistic_regression: {C: 1.0, max_iter: 1000}
+  logistic_regression: {alpha: 1.0, max_iter: 1000}
   decision_tree: {max_depth: 12, min_samples_leaf: 5}
   random_forest: {n_estimators: 200, min_samples_leaf: 3, max_depth: null}
-  xgboost_dask: {n_estimators: 300, max_depth: 6, learning_rate: 0.1, subsample: 0.8, colsample_bytree: 0.8}
+  xgboost_dask:
+    n_estimators: 300
+    max_depth: 6
+    learning_rate: 0.1
+    subsample: 0.8
+    colsample_bytree: 0.8
+    min_child_weight: 1.0
+    reg_lambda: 1.0
+    reg_alpha: 0.0
+
+tuning:
+  enabled: true
+  cv_splits: 3
+  feature_set: engineered
+  grids:
+    logistic_regression:
+      - {alpha: 0.1}
+      - {alpha: 1.0}
+      - {alpha: 10.0}
+    decision_tree:
+      - {max_depth: 8, min_samples_leaf: 5}
+      - {max_depth: 8, min_samples_leaf: 15}
+      - {max_depth: 12, min_samples_leaf: 5}
+      - {max_depth: 12, min_samples_leaf: 15}
+      - {max_depth: 16, min_samples_leaf: 5}
+      - {max_depth: 16, min_samples_leaf: 15}
+    random_forest:
+      - {max_depth: null, min_samples_leaf: 2}
+      - {max_depth: null, min_samples_leaf: 5}
+      - {max_depth: 20, min_samples_leaf: 2}
+      - {max_depth: 20, min_samples_leaf: 5}
+    xgboost_dask:
+      - {n_estimators: 250, max_depth: 5, learning_rate: 0.05, min_child_weight: 5, reg_lambda: 5.0}
+      - {n_estimators: 300, max_depth: 5, learning_rate: 0.1, min_child_weight: 5, reg_lambda: 1.0}
+      - {n_estimators: 300, max_depth: 6, learning_rate: 0.05, min_child_weight: 5, reg_lambda: 5.0}
+      - {n_estimators: 300, max_depth: 6, learning_rate: 0.1, min_child_weight: 1, reg_lambda: 1.0}
+      - {n_estimators: 350, max_depth: 6, learning_rate: 0.05, min_child_weight: 10, reg_lambda: 5.0}
+      - {n_estimators: 250, max_depth: 8, learning_rate: 0.05, min_child_weight: 10, reg_lambda: 5.0}
+      - {n_estimators: 300, max_depth: 8, learning_rate: 0.05, min_child_weight: 5, reg_lambda: 5.0}
 
 evaluation:
   cv_splits: 5

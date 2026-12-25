@@ -11,5 +11,5 @@ if __name__ == "__main__":
     with dask_client(cfg):
         res = train_all(cfg)
     cols = ["feature_set", "model", "fit_seconds", "train_f1", "test_accuracy", "test_precision",
-            "test_recall", "test_f1", "test_roc_auc", "test_pr_auc"]
+            "test_recall", "test_f1", "test_roc_auc", "test_pr_auc", "test_brier_score"]
     print(res[cols].round(4).to_string(index=False))

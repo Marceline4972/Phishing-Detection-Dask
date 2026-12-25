@@ -8,7 +8,9 @@ in both train and test (leakage). We hash the raw feature vector into a
 sets have a similar phishing ratio).
 """
 from contextlib import contextmanager
+import logging
 
+import dask
 import dask.dataframe as dd
 import joblib
 import numpy as np
@@ -20,15 +22,40 @@ from sklearn.model_selection import StratifiedGroupKFold
 from .features import RAW_COLS, TARGET
 
 
+def _configure_dask_logging():
+    """Suppress noisy Dask shuffle warnings and upstream Bokeh/Tornado dashboard tracebacks."""
+    dask.config.set({
+        "distributed.logging.distributed.shuffle._scheduler_plugin": "error",
+        "distributed.logging.distributed.dashboard": "critical",
+        "distributed.logging.bokeh": "critical",
+        "distributed.logging.tornado.application": "critical",
+        "distributed.logging.tornado.general": "critical",
+    })
+    levels = {
+        "distributed.shuffle._scheduler_plugin": logging.ERROR,
+        "distributed.dashboard": logging.CRITICAL,
+        "distributed.dashboard.components.scheduler": logging.CRITICAL,
+        "bokeh.util.asyncio": logging.CRITICAL,
+        "bokeh.server": logging.CRITICAL,
+        "bokeh.server.protocol_handler": logging.CRITICAL,
+        "tornado.application": logging.CRITICAL,
+        "tornado.general": logging.CRITICAL,
+    }
+    for logger_name, level in levels.items():
+        logging.getLogger(logger_name).setLevel(level)
+
+
 @contextmanager
 def dask_client(cfg):
     """Start a LocalCluster + Client (default dashboard: http://localhost:8787)."""
+    _configure_dask_logging()
     c = cfg["cluster"]
     cluster = LocalCluster(
         n_workers=c["n_workers"],
         threads_per_worker=c["threads_per_worker"],
         memory_limit=c["memory_limit"],
         dashboard_address=c.get("dashboard_address", ":8787"),
+        silence_logs=logging.ERROR,
     )
     client = Client(cluster)
     print(f"[dask] dashboard: {client.dashboard_link}")

@@ -4,7 +4,9 @@ Heavy computations (describe, corr, groupby...) run on Dask; only the small
 aggregated results are brought into pandas for plotting.
 """
 import json
+import time
 
+import dask
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -12,7 +14,7 @@ import numpy as np
 import pandas as pd
 import seaborn as sns
 
-from .data import add_group_id, load_raw
+from .data import load_raw
 from .features import RAW_COLS, TARGET
 
 sns.set_theme(style="whitegrid")
@@ -31,6 +33,7 @@ def _save(fig, cfg, name):
 
 
 def run(cfg) -> dict:
+    t0 = time.perf_counter()
     out = {}
     mdir = cfg["paths"]["metrics_dir"]
     ddf = load_raw(cfg).persist()
@@ -54,10 +57,28 @@ def run(cfg) -> dict:
     out["phishing_ratio"] = round(float(counts[1] / counts.sum()), 4)
 
     # ---- 3. Descriptive statistics + differences by class --------------------
+    # Batch quantile and zero-share computations into a single Dask graph.
     desc = ddf[RAW_COLS].describe().compute().T
-    desc["p99"] = [float(ddf[c].quantile(0.99).compute()) for c in RAW_COLS]
-    desc["zero_share"] = [float((ddf[c] == 0).mean().compute()) for c in RAW_COLS]
+    try:
+        q99, zshare = dask.compute(ddf[RAW_COLS].quantile(0.99), (ddf[RAW_COLS] == 0).mean())
+        desc["p99"] = q99.reindex(RAW_COLS).astype(float).values
+    except Exception:
+        res = dask.compute(*[ddf[c].quantile(0.99) for c in RAW_COLS], (ddf[RAW_COLS] == 0).mean())
+        desc["p99"] = [float(x) for x in res[:-1]]
+        zshare = res[-1]
+    desc["zero_share"] = zshare.reindex(RAW_COLS).astype(float).values
     desc.round(4).to_csv(mdir / "eda_describe.csv")
+
+    outlier_cols = ["url_length", "n_percent", "n_asterisk", "n_slash", "n_dots"]
+    above_p99 = dask.compute(*[(ddf[c] > float(desc.loc[c, "p99"])).mean() for c in outlier_cols])
+    out["outliers"] = {
+        c: {
+            "p99": round(float(desc.loc[c, "p99"]), 4),
+            "max": round(float(desc.loc[c, "max"]), 4),
+            "share_above_p99": round(float(sh), 5),
+        }
+        for c, sh in zip(outlier_cols, above_p99)
+    }
 
     by_class = ddf.groupby(TARGET)[RAW_COLS].mean().compute().T
     by_class.columns = [LABELS[int(c)] for c in by_class.columns]
@@ -69,6 +90,10 @@ def run(cfg) -> dict:
     per_vec = g.groupby(RAW_COLS).agg(n=("n", "sum"), n_labels=(TARGET, "nunique")).reset_index()
     n_unique = len(per_vec)
     conflicting = per_vec[per_vec.n_labels > 1]
+    n_unique_legit = int((g[TARGET] == 0).sum())
+    n_unique_phish = int((g[TARGET] == 1).sum())
+    n_rows_legit = int(counts[0])
+    n_rows_phish = int(counts[1])
     out["duplicates"] = {
         "unique_feature_vectors": int(n_unique),
         "duplicate_rows": int(n_rows - n_unique),
@@ -77,6 +102,12 @@ def run(cfg) -> dict:
         "conflict_share_of_vectors": round(float(len(conflicting) / n_unique), 4),
         "rows_in_conflicting_vectors": int(conflicting.n.sum()),
         "rows_in_conflicting_share": round(float(conflicting.n.sum() / n_rows), 4),
+        "unique_vectors_by_class": {"Legitimate": n_unique_legit, "Phishing": n_unique_phish},
+        "unique_phishing_share": round(float(n_unique_phish / (n_unique_legit + n_unique_phish)), 4),
+        "duplicate_share_by_class": {
+            "Legitimate": round(float(1 - n_unique_legit / max(n_rows_legit, 1)), 4),
+            "Phishing": round(float(1 - n_unique_phish / max(n_rows_phish, 1)), 4),
+        },
     }
     # Accuracy ceiling: predict the majority label of each feature vector
     maj = g.sort_values("n", ascending=False).groupby(RAW_COLS).head(1)
@@ -152,5 +183,6 @@ def run(cfg) -> dict:
             out.setdefault("nonzero_share_by_class", {})[col] = {"Legitimate": round(vals[0], 4), "Phishing": round(vals[1], 4)}
     _save(fig, cfg, "eda_06_top_features.png")
 
+    out["eda_seconds"] = round(time.perf_counter() - t0, 2)
     (mdir / "eda_summary.json").write_text(json.dumps(out, indent=2, ensure_ascii=False), encoding="utf-8")
     return out

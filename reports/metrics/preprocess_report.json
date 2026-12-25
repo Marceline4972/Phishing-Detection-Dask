@@ -1,4 +1,6 @@
 {
+  "pipeline_version": "v2_refined",
+  "feature_signature": "045dc8fdc6089571",
   "n_train": 80068,
   "n_test": 20009,
   "phishing_ratio_train": 0.3634,
@@ -6,20 +8,40 @@
   "groups_overlap_train_test": 0,
   "n_features": {
     "raw": 19,
-    "engineered": 50,
+    "engineered": 59,
     "selected": 15
   },
-  "scaled_columns": 31,
+  "scaled_columns": 40,
+  "selection_method": "mi_redundancy_pruned",
+  "corr_threshold": 0.85,
+  "selected_features": [
+    "n_special_total",
+    "dots_ratio",
+    "url_length",
+    "avg_segment_len",
+    "dots_per_slash",
+    "slash_ratio",
+    "special_char_entropy",
+    "length_bucket_short",
+    "hyphen_ratio",
+    "special_level_mid",
+    "length_bucket_long",
+    "special_level_high",
+    "query_complexity",
+    "length_bucket_very_long",
+    "n_dots"
+  ],
+  "n_dropped_redundant": 12,
   "top_mutual_info": {
-    "n_special_total_log": 0.264,
-    "n_special_total": 0.263,
-    "special_ratio": 0.2599,
-    "dots_ratio": 0.2526,
-    "url_length_log": 0.2468,
-    "n_slash": 0.2446,
+    "n_special_total": 0.2661,
+    "n_special_total_log": 0.2655,
+    "special_ratio": 0.2622,
+    "dots_ratio": 0.252,
+    "distinct_special_types": 0.2471,
+    "n_slash_log": 0.2461,
+    "n_slash": 0.2439,
     "url_length": 0.2429,
-    "avg_segment_len": 0.2414,
-    "slash_ratio": 0.2393,
-    "special_level_none": 0.2235
+    "avg_segment_len": 0.2423,
+    "url_length_log": 0.2409
   }
 }

@@ -1,0 +1,3 @@
+weighting,threshold,accuracy,balanced_accuracy,precision,recall,f1,roc_auc,pr_auc,brier_score,log_loss,mcc,specificity,tn,fp,fn,tp
+balanced,0.5,0.8981,0.90119,0.82539,0.91249,0.86676,0.96614,0.94675,0.07239,0.23612,0.78718,0.88988,11338,1403,636,6632
+unweighted,0.5,0.90299,0.89664,0.86145,0.87342,0.86739,0.96615,0.94677,0.06818,0.22469,0.79097,0.91987,11720,1021,920,6348

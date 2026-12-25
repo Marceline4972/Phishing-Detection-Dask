@@ -1,1 +1,7 @@
-{"n_train": 80068, "n_test": 20009, "test_group_sum": 1069037539397745681}
+{
+  "n_train": 80068,
+  "n_test": 20009,
+  "test_group_sum": 1069037539397745681,
+  "pipeline_version": "v2_refined",
+  "feature_signature": "045dc8fdc6089571"
+}

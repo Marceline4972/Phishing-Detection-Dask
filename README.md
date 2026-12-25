@@ -41,18 +41,21 @@ tests/                        pytest
 ## What Tasks 1-4 do and why
 | Task | Content | Highlights |
 |---|---|---|
-| 1 | Load with `dd.read_csv` (8 partitions); describe, correlation, per-class distributions, duplicates, conflicting labels | Found ~80% duplicate rows and `n_redirection = -1` (sentinel) |
-| 2 | 11 new numeric features, 11 binary flags, 2 categorical variables -> 8 one-hot columns, `log1p`, StandardScaler fitted on **train** | 3 feature sets: `raw` (19), `engineered` (50), `selected` (top-15 by mutual information) |
-| 3 | Logistic Regression, Decision Tree, Random Forest (joblib-Dask), XGBoost (xgboost.dask) | **Group-wise + label-stratified** split (no leakage), `class_weight` for class imbalance |
-| 4 | Accuracy, precision, recall, F1, ROC-AUC, PR-AUC, MCC; 5-fold StratifiedGroupKFold; train/CV/test; thresholds; importance | Model chosen by CV, **never** by test; thresholds chosen from out-of-fold predictions |
+| 1 | Load with `dd.read_csv` (8 partitions); batched `dask.compute` stats, correlation, per-class duplicates, outlier profile | Found ~80% duplicate rows (90.6% Legit vs 56.4% Phish) and `n_redirection = -1` (sentinel) |
+| 2 | 21 derived numeric features (incl. entropy, structural ratios, `log1p`), 12 binary flags (incl. `is_root_like`), 2 categorical variables -> 8 one-hot columns; raw `n_redirection` dropped from `engineered` | 3 feature sets: `raw` (19), `engineered` (59), `selected` (15, redundancy-aware MI with Spearman `|r| < 0.85`). Includes `engineer_features_pandas` with exact Dask parity |
+| 3 | Logistic Regression (`Pipeline(StandardScaler, LR)`), Decision Tree, Random Forest (joblib-Dask), XGBoost (`xgboost.dask`) + compact 3-fold group-CV tuning | **Group-wise + label-stratified** split (no leakage), unscaled Parquet for trees, fold-local scaling for LR |
+| 4 | Accuracy, precision, recall, F1, ROC-AUC, PR-AUC, MCC, Brier, log-loss; leak-free 5-fold StratifiedGroupKFold; thresholds; calibration ablation; error decomposition; paired t-tests | Model chosen by CV, **never** by test; `selected` re-fit inside each CV fold; self-contained `models/best_model.joblib` |
 
 ## Main results (test set, threshold 0.5)
-Model selected by CV: **XGBoost (Dask) + `engineered` feature set**: accuracy 0.898, precision 0.828, recall 0.909, F1 0.867, ROC-AUC 0.966, PR-AUC 0.946.
-5-fold CV: F1 0.845 +/- 0.013. Train-to-CV F1 gap is about 0.025: mild overfitting, acceptable.
-Details: `reports/summary.md`, `reports/metrics/*.csv|json`, `reports/figures/`.
+Model selected by CV: **XGBoost (Dask) + `engineered` feature set** (tuned: `max_depth=8`, `learning_rate=0.05`, `min_child_weight=5`, `reg_lambda=5.0`, `n_estimators=300`):
+- **Hold-out test (thr=0.5)**: accuracy `0.8981`, balanced accuracy `0.9012`, precision `0.8254`, recall `0.9125`, F1 `0.8668`, ROC-AUC `0.9661`, PR-AUC `0.9468`, Brier `0.0724`, log-loss `0.2361`.
+- **5-fold leak-free Group CV**: PR-AUC `0.9303 ± 0.0074`, F1 `0.8447 ± 0.0123`, ROC-AUC `0.9565 ± 0.0037` (train-to-CV F1 gap: `0.0211`).
+- **Unweighted vs balanced ablation**: unweighted improves calibration (`Brier 0.0680` vs `0.0724`, `log-loss 0.2242` vs `0.2361`, accuracy `0.9029`) while balanced favors recall (`0.9125` vs `0.8726`).
+- Details: `reports/summary.md`, `reports/metrics/*.csv|json`, `reports/figures/`.
 
 ## Limitations to state in the report
 - The dataset has **no raw URL, page content, HTTPS flag, domain age or form behaviour**, so features such as suspicious keywords, domain age and embedded scripts from the brief **cannot be built** from this data (scope: detection from URL character-count features).
-- ~80% of rows are duplicates and ~9.6% of feature vectors carry both labels (61% of rows), so the theoretical maximum accuracy is about 92.3%. The ~89% obtained is already close to that ceiling.
-- On the **de-duplicated** test set the results are lower (accuracy 0.826, balanced accuracy 0.742): frequency-weighted numbers look better than real-world performance.
+- ~80% of rows are duplicates (90.6% Legitimate vs 56.4% Phishing) and ~9.6% of feature vectors carry both labels (61.5% of rows), so the theoretical maximum accuracy is about 92.3% overall (93.5% on this test split).
+- Error decomposition shows **93.9%** accuracy on pure-label test rows vs **87.0%** on conflicting-label rows (Bayes ceiling **88.9%**).
+- On the **de-duplicated** `(vector, label)` test set the phishing share flips from **36.3% to 72.5%** and specificity drops (`0.5257` vs `0.8899`); on majority-label unique vectors (4,071), accuracy is `0.8779` (balanced accuracy `0.7920`).
 - The data is only ~4 MB, so Dask is not faster than pandas here; demonstrating Dask's benefit belongs to Task 6 (benchmark on replicated data).
